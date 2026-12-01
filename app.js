@@ -460,7 +460,7 @@
       respaldoVivo = true; s.respaldoAvisoDia = hoy(); save();
       setTimeout(() => { respaldoVivo = false; if (tab === 'hoy' && !wiz) render(); }, 10000);
     }
-    return `<div class="card warn efimera"><b>${ICONO('respaldo')} Hacé un respaldo</b><p>${s.ultimoRespaldo ? 'Hace ' + diasSinRespaldo() + ' días que no exportás uno.' : 'Todavía no exportaste ninguno.'} Tus datos viven solo en este teléfono. <small>Lo tenés siempre en Ajustes → Mis datos.</small></p><div class="row"><button class="pri grow" data-a="export">Exportar respaldo</button><button class="ghost grow" data-a="resp-luego">Cerrar</button></div></div>`;
+    return `<div class="card info efimera"><small class="etq">Respaldo</small><b>${ICONO('respaldo')} Hacé un respaldo</b><p>${s.ultimoRespaldo ? 'Hace ' + diasSinRespaldo() + ' días que no exportás uno.' : 'Todavía no exportaste ninguno.'} Tus datos viven solo en este teléfono. <small>Lo tenés siempre en Ajustes → Mis datos.</small></p><div class="row"><button class="pri grow" data-a="export">Exportar respaldo</button><button class="ghost grow" data-a="resp-luego">Recordármelo en un mes</button></div></div>`;
   }
   function tarjetasAvisos() {
     let h = '';
@@ -529,7 +529,7 @@
     const clave = claveMes(ini), s = S.settings; if (s.mesComidaVisto === clave || s.mesComidaPosp === hoy()) return '';
     const r = resumenMes(ini); if (!r.conReg) return '';
     const sin = r.items.filter(x => x.dias === 0).map(x => x.x.n).slice(0, 3);
-    return `<div class="card"><b>${ICONO('mes')} ${r.actual ? 'Se acaba ' : 'Cerró '}${esc(r.nombre)}: mirá qué comiste</b><p>${sin.length ? `No anotaste: ${sin.map(esc).join(', ')}. ` : ''}Mirá tu resumen y elegí cómo querés arrancar el mes que viene.</p><div class="row"><button class="pri grow" data-a="mes-ver">Ver mi resumen</button><button class="ghost grow" data-a="mes-luego">Más tarde</button></div></div>`;
+    return `<div class="card mes"><small class="etq">Resumen del mes</small><b>${ICONO('mes')} ${r.actual ? 'Se acaba ' : 'Cerró '}${esc(r.nombre)}: mirá qué comiste</b><p>${sin.length ? `No anotaste: ${sin.map(esc).join(', ')}. ` : ''}Mirá tu resumen y elegí cómo querés arrancar el mes que viene.</p><div class="row"><button class="pri grow" data-a="mes-ver">Ver mi resumen</button><button class="ghost grow" data-a="mes-luego">Más tarde</button></div></div>`;
   }
   // Estado del contador de pasos a la vista (Android): activo, o qué falta para que cuente.
   function estadoPasos() {
@@ -1362,7 +1362,7 @@
       case 'sub-mes': subMes = b.dataset.v; render(); break;
       case 'com-mes': subCom = 'mes'; subMes = 'actual'; render(); break;
       case 'mes-ver': { const ini = mesParaResumir() || new Date(); S.settings.mesComidaVisto = claveMes(ini); subH = 'comida'; subCom = 'mes'; subMes = claveMes(ini) === claveMes(new Date()) ? 'actual' : 'pasado'; changed(); go('habitos'); break; }
-      case 'mes-luego': S.settings.mesComidaPosp = hoy(); changed(); break;
+      case 'mes-luego': S.settings.mesComidaPosp = hoy(); changed(); toast('Queda para mañana. Lo ves cuando quieras en Hábitos → Alimentación → Mi mes.'); break;
       case 'com-obj': modalObjetivosComida(); break;
       case 'fig-pausa': { const fg = b.closest('.fig'); if (fg) fg.classList.toggle('pausada'); break; }
       case 'aviso-med-ok': { const m = medPorId(id), u = m && regsOrd(m)[0]; if (u) { S.settings.avisosVistos = S.settings.avisosVistos || {}; S.settings.avisosVistos[m.id] = claveReg(m, u); changed(); } break; }
@@ -1439,7 +1439,7 @@
       case 'pegar': modalPegarRespaldo(); break;
       case 'politica': modalPolitica(); break;
       case 'borrar': borrarTodo(); break;
-      case 'resp-luego': S.settings.respaldoPospuesto = hoy(); changed(); break;
+      case 'resp-luego': S.settings.respaldoPospuesto = hoy(); changed(); toast('Listo: te lo recuerdo en un mes. Lo tenés siempre en Ajustes → Mis datos.'); break;
       case 'del': {
         const kk = b.dataset.k, i = parseInt(b.dataset.i, 10), lista = kk.startsWith('reg:') ? S.registros[kk.slice(4)] : kk === 'aero' ? S.aero : null;
         if (Array.isArray(lista) && i >= 0 && i < lista.length && confirm('¿Borrar este registro?')) { lista.splice(i, 1); changed(); }
