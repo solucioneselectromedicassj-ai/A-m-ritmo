@@ -25,3 +25,19 @@ test('avisos: al cerrarlos se avisa dónde encontrarlos', async ({ abrir }) => {
   await page.click('[data-a=mes-luego]');
   assert.match(await page.locator('#toast').innerText(), /Hábitos → Alimentación → Mi mes/);
 });
+
+test('avisos: "Deshacer" devuelve la tarjeta cerrada (respaldo y resumen del mes) y el botón mide 44 px', async ({ abrir }) => {
+  const ls = base({ modulos: TODOS, comida: { items: [{ id: 'i1', n: 'Fruta' }], contadores: [] }, settings: { creado: '2026-08-01', avisoAceptado: 1 },
+    days: { '2026-10-02': { comida: { i1: true } }, '2026-10-19': { pasos: 100 } } });
+  const { page } = await abrir({ ls, fecha: '2026-10-29T12:00:00' });
+  await page.click('[data-a=resp-luego]');
+  assert.strictEqual(await page.locator('.card.info').count(), 0, 'se cerró');
+  const alto = await page.locator('[data-a=toast-undo]').evaluate(e => e.getBoundingClientRect().height);
+  assert.ok(alto >= 44, 'botón de ' + alto);
+  await page.click('[data-a=toast-undo]');
+  assert.strictEqual(await page.locator('.card.info').count(), 1, 'volvió el respaldo');
+  await page.click('[data-a=mes-luego]');
+  assert.strictEqual(await page.locator('.card.mes').count(), 0);
+  await page.click('[data-a=toast-undo]');
+  assert.strictEqual(await page.locator('.card.mes').count(), 1, 'volvió el resumen');
+});

@@ -317,3 +317,4 @@ button .ico{margin-right:.1em}
 
 .btn-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:16px;border:1px solid color-mix(in srgb,var(--pri) 40%,var(--line));background:color-mix(in srgb,var(--soft) 55%,transparent);color:var(--pri);font-weight:600;text-decoration:none}
 .politica h4{margin:14px 0 4px;font-size:1rem}.politica p{margin:4px 0;line-height:1.5}
+#toast.con-btn{pointer-events:auto}.toast-btn{margin-left:8px;min-height:44px;min-width:44px;padding:0 14px;border:0;border-radius:99px;background:#fff;color:#101828;font-weight:700}

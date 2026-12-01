@@ -188,8 +188,15 @@
   let toastT = null;
   function toast(msg) {
     const t = $('#toast'); if (!t) return;
-    t.textContent = msg; t.classList.add('show');
+    toastUndo = null; t.classList.remove('con-btn'); t.textContent = msg; t.classList.add('show');
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+  // Aviso con "Deshacer" (7 s): para cerrar tarjetas sin miedo a haberlo hecho sin leer.
+  let toastUndo = null;
+  function toastDeshacer(msg, fn) {
+    const t = $('#toast'); if (!t) return;
+    toastUndo = fn; t.innerHTML = `${esc(msg)} <button class="toast-btn" data-a="toast-undo">Deshacer</button>`; t.classList.add('show', 'con-btn');
+    clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('show', 'con-btn'); toastUndo = null; }, 7000);
   }
   // Barra de progreso. Sin meta (null) solo muestra el valor: la app no inventa metas.
   const meter = (label, val, max, unit) => {
@@ -1362,7 +1369,8 @@
       case 'sub-mes': subMes = b.dataset.v; render(); break;
       case 'com-mes': subCom = 'mes'; subMes = 'actual'; render(); break;
       case 'mes-ver': { const ini = mesParaResumir() || new Date(); S.settings.mesComidaVisto = claveMes(ini); subH = 'comida'; subCom = 'mes'; subMes = claveMes(ini) === claveMes(new Date()) ? 'actual' : 'pasado'; changed(); go('habitos'); break; }
-      case 'mes-luego': S.settings.mesComidaPosp = hoy(); changed(); toast('Queda para mañana. Lo ves cuando quieras en Hábitos → Alimentación → Mi mes.'); break;
+      case 'mes-luego': { const antes = S.settings.mesComidaPosp; S.settings.mesComidaPosp = hoy(); changed(); toastDeshacer('Queda para mañana. Lo ves en Hábitos → Alimentación → Mi mes.', () => { S.settings.mesComidaPosp = antes; changed(); }); break; }
+      case 'toast-undo': { const f = toastUndo; toastUndo = null; const t = $('#toast'); t.classList.remove('show', 'con-btn'); if (f) f(); break; }
       case 'com-obj': modalObjetivosComida(); break;
       case 'fig-pausa': { const fg = b.closest('.fig'); if (fg) fg.classList.toggle('pausada'); break; }
       case 'aviso-med-ok': { const m = medPorId(id), u = m && regsOrd(m)[0]; if (u) { S.settings.avisosVistos = S.settings.avisosVistos || {}; S.settings.avisosVistos[m.id] = claveReg(m, u); changed(); } break; }
@@ -1439,7 +1447,7 @@
       case 'pegar': modalPegarRespaldo(); break;
       case 'politica': modalPolitica(); break;
       case 'borrar': borrarTodo(); break;
-      case 'resp-luego': S.settings.respaldoPospuesto = hoy(); changed(); toast('Listo: te lo recuerdo en un mes. Lo tenés siempre en Ajustes → Mis datos.'); break;
+      case 'resp-luego': { const antes = S.settings.respaldoPospuesto; S.settings.respaldoPospuesto = hoy(); changed(); toastDeshacer('Listo: te lo recuerdo en un mes. Lo tenés en Ajustes → Mis datos.', () => { S.settings.respaldoPospuesto = antes; respaldoVivo = false; S.settings.respaldoAvisoDia = ''; changed(); }); break; }
       case 'del': {
         const kk = b.dataset.k, i = parseInt(b.dataset.i, 10), lista = kk.startsWith('reg:') ? S.registros[kk.slice(4)] : kk === 'aero' ? S.aero : null;
         if (Array.isArray(lista) && i >= 0 && i < lista.length && confirm('¿Borrar este registro?')) { lista.splice(i, 1); changed(); }
