@@ -48,6 +48,15 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Avisos de Elena (solo se aceptan si los manda ar.elena.asistente; ver ElenaReceiver). -->
+        <receiver
+            android:name=".ElenaReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="ar.amiritmo.app.ELENA_MARCAR" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

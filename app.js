@@ -1643,7 +1643,27 @@
     }, 60000);
   }
 
-  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else if (NATIVE) { syncSensor(false); if (S.settings.hcAuto && Date.now() - (S.settings.hcUltimo || 0) > 30 * 60000) importarSalud(false); } });
+  // Avisos de Elena (asistente de voz de la persona, app aparte): solo pueden SUMAR un vaso de agua o minutos de actividad.
+  // No leen nada de tus datos. El lado nativo (ElenaReceiver) solo los deja pasar si los manda el paquete ar.elena.asistente.
+  function aplicarElena(lista) {
+    if (!Array.isArray(lista)) return 0;
+    let n = 0; const vistos = S.settings.elenaVistos || (S.settings.elenaVistos = []);
+    lista.slice(0, 20).forEach(a => {
+      if (!a || typeof a !== 'object' || !/^[\w.-]{6,40}$/.test(String(a.id || '')) || vistos.includes(a.id)) return;
+      const f = new Date(Number(a.ts) > 0 && Number(a.ts) <= Date.now() + 60000 ? Number(a.ts) : Date.now()), dia = ymd(f), v = Number(a.valor);
+      if (a.tipo === 'agua' && mod('agua') && Number.isInteger(v) && v >= 1 && v <= 4) {
+        const d = day(dia); d.agua = (d.agua || 0) + v * (S.settings.vaso || 250); if (dia === hoy() && NATIVE) for (let i = 0; i < v; i++) sacarAvisoAgua();
+        n++; vistos.push(a.id);
+      } else if (a.tipo === 'actividad' && mod('actividad') && Number.isInteger(v) && v >= 1 && v <= 600) {
+        S.aero.push({ fecha: dia, min: v, tipo: limpiar(a.detalle || 'Caminata').slice(0, 40) }); n++; vistos.push(a.id);
+      } else vistos.push(a.id);
+    });
+    if (vistos.length > 100) vistos.splice(0, vistos.length - 100);
+    if (n) { changed(); toast(n === 1 ? 'Elena anotó lo que le dijiste' : `Elena anotó ${n} cosas`); } else if (lista.length) save();
+    return n;
+  }
+  function desdeElena() { try { if (window.AndroidElena) aplicarElena(JSON.parse(window.AndroidElena.tomar() || '[]')); } catch (e) { /* sin datos de Elena */ } }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else if (NATIVE) { desdeElena(); syncSensor(false); if (S.settings.hcAuto && Date.now() - (S.settings.hcUltimo || 0) > 30 * 60000) importarSalud(false); } });
   window.addEventListener('pagehide', save);
   let sigHabil = firmaHabil();
   setInterval(() => { const f = firmaHabil(); if (f !== sigHabil) { sigHabil = f; if (tab === 'hoy' && !wiz) render(); } }, 30000);   // al llegar la hora de una rutina, su tarjeta se habilita sola
@@ -1660,7 +1680,7 @@
   // Android dibuja la app detrás de la barra de estado: se lee su alto (MainActivity lo expone) para que el título no quede tapado.
   function leerInsets() { try { if (window.AndroidInsets) document.documentElement.style.setProperty('--inset-top', Number(window.AndroidInsets.top()) + 'px'); } catch (e) { /* sin datos: queda el mínimo del CSS */ } }
   if (NATIVE) { const NL = plug('LocalNotifications'); if (NL && NL.addListener) { try { NL.addListener('localNotificationActionPerformed', ev => { try { alTocarAviso(ev && ev.notification && ev.notification.id); } catch (e) { /* nada */ } }); } catch (e) { /* nada */ } } }
-  if (NATIVE) { document.body.classList.add('nativo'); leerInsets(); [300, 1200, 3000].forEach(t => setTimeout(leerInsets, t)); window.addEventListener('resize', leerInsets); }
+  if (NATIVE) { document.body.classList.add('nativo'); desdeElena(); leerInsets(); [300, 1200, 3000].forEach(t => setTimeout(leerInsets, t)); window.addEventListener('resize', leerInsets); }
   aplicarColor();
   iniciarBienvenida();
   render();
@@ -1669,5 +1689,5 @@
   else if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
 
   // Ganchos para pruebas automáticas.
-  window.SA = { alTocarAviso, fusionarSalud, importarSalud, leerInsets, state: () => S, render, go, chart, informeCuerpo, detectStep, step };
+  window.SA = { aplicarElena, desdeElena, alTocarAviso, fusionarSalud, importarSalud, leerInsets, state: () => S, render, go, chart, informeCuerpo, detectStep, step };
 })();

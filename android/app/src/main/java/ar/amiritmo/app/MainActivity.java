@@ -10,6 +10,22 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
+    private static java.lang.ref.WeakReference<MainActivity> actual;
+
+    /** Si la app está abierta, que sume ya lo que dejó Elena. */
+    static void avisarElena() {
+        final MainActivity a = actual == null ? null : actual.get();
+        if (a == null) return;
+        a.runOnUiThread(() -> a.getBridge().getWebView().evaluateJavascript("window.SA&&window.SA.desdeElena&&window.SA.desdeElena()", null));
+    }
+
+    public class ElenaJs {
+        @JavascriptInterface
+        public String tomar() {
+            return ElenaReceiver.tomar(MainActivity.this);
+        }
+    }
+
     // Alto (en dp = px de CSS) de la barra de estado / muesca: la app se dibuja detrás y el título necesita dejarle lugar.
     private volatile float topDp = 0f;
 
@@ -35,5 +51,7 @@ public class MainActivity extends BridgeActivity {
         });
         ViewCompat.requestApplyInsets(raiz);
         getBridge().getWebView().addJavascriptInterface(new InsetsJs(), "AndroidInsets");
+        getBridge().getWebView().addJavascriptInterface(new ElenaJs(), "AndroidElena");
+        actual = new java.lang.ref.WeakReference<>(this);
     }
 }
