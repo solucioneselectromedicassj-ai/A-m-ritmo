@@ -171,6 +171,7 @@
   const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 1500); };
 
   const peek = (d = hoy()) => S.days[d] || {};
+  const peekDia = d => S.days[d] || {};
   const day = (d = hoy()) => S.days[d] || (S.days[d] = {});
   const mod = k => !!S.modulos[k];
   const conAvisos = () => S.modo === 'avisos';
@@ -1647,7 +1648,7 @@
   // No leen nada de tus datos. El lado nativo (ElenaReceiver) solo los deja pasar si los manda el paquete ar.elena.asistente.
   function aplicarElena(lista) {
     if (!Array.isArray(lista)) return 0;
-    let n = 0; const vistos = S.settings.elenaVistos || (S.settings.elenaVistos = []);
+    let n = 0; const avisosTxt = []; const vistos = S.settings.elenaVistos || (S.settings.elenaVistos = []);
     lista.slice(0, 20).forEach(a => {
       if (!a || typeof a !== 'object' || !/^[\w.-]{6,40}$/.test(String(a.id || '')) || vistos.includes(a.id)) return;
       const f = new Date(Number(a.ts) > 0 && Number(a.ts) <= Date.now() + 60000 ? Number(a.ts) : Date.now()), dia = ymd(f), v = Number(a.valor);
@@ -1656,10 +1657,20 @@
         n++; vistos.push(a.id);
       } else if (a.tipo === 'actividad' && mod('actividad') && Number.isInteger(v) && v >= 1 && v <= 600) {
         S.aero.push({ fecha: dia, min: v, tipo: limpiar(a.detalle || 'Caminata').slice(0, 40) }); n++; vistos.push(a.id);
+      } else if (a.tipo === 'rutina' && mod('ejercicio') && (v === 0 || v === 1)) {
+        // "Ya hice la rutina": sin nombre, la de hoy si hay una sola (o la que se hace todos los días si es la única así); con nombre, esa.
+        const sinOmitir = x => !(peekDia(dia).omit || {})[x.id], qn = limpiar(a.detalle || '').toLowerCase(), q = qn.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const sq = x => String(x.n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        let cand = q ? S.sesiones.filter(x => sq(x).includes(q) || q.includes(sq(x))) : sesionesDelDia(f).filter(sinOmitir);
+        if (!q && cand.length > 1) { const diarias = cand.filter(x => (x.dias || []).length === 7); if (diarias.length === 1) cand = diarias; }
+        if (cand.length === 1) {
+          const se = cand[0], d = day(dia); d.ej = d.ej || {}; ejDeSesion(se).forEach(ej => { d.ej[ej.id] = Math.max(d.ej[ej.id] || 0, metaEj(ej)); }); if (d.omit) delete d.omit[se.id];
+          n++; vistos.push(a.id); avisosTxt.push(`rutina "${se.n}"`);
+        } else { vistos.push(a.id); toast(cand.length ? 'Elena: hay varias rutinas; decile cuál (por ejemplo «la rutina de espalda»)' : 'Elena: no encontré esa rutina para hoy'); }
       } else vistos.push(a.id);
     });
     if (vistos.length > 100) vistos.splice(0, vistos.length - 100);
-    if (n) { changed(); toast(n === 1 ? 'Elena anotó lo que le dijiste' : `Elena anotó ${n} cosas`); } else if (lista.length) save();
+    if (n) { changed(); toast(avisosTxt.length === 1 && n === 1 ? `Elena marcó la ${avisosTxt[0]}` : n === 1 ? 'Elena anotó lo que le dijiste' : `Elena anotó ${n} cosas`); } else if (lista.length) save();
     return n;
   }
   function desdeElena() { try { if (window.AndroidElena) aplicarElena(JSON.parse(window.AndroidElena.tomar() || '[]')); } catch (e) { /* sin datos de Elena */ } }

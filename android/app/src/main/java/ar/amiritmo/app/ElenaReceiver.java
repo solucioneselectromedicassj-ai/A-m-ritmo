@@ -27,7 +27,7 @@ public class ElenaReceiver extends BroadcastReceiver {
         String tipo = intent.getStringExtra("tipo");
         String id = intent.getStringExtra("id");
         int valor = intent.getIntExtra("valor", 0);
-        if (tipo == null || id == null || !("agua".equals(tipo) || "actividad".equals(tipo))) return;
+        if (tipo == null || id == null || !("agua".equals(tipo) || "actividad".equals(tipo) || "rutina".equals(tipo))) return;
         if (!id.matches("[\\w.-]{6,40}")) return;
         String detalle = intent.getStringExtra("detalle");
         try {
