@@ -69,3 +69,13 @@ test('Rutina opcional: el tipo queda guardado en la rutina', async ({ abrir }) =
   const r = await page.evaluate(() => { const S = window.SA.state(); return { opc: S.sesiones[1].opcional, ses: S.sesiones.length }; });
   assert.deepStrictEqual(r, { opc: true, ses: 2 });
 });
+
+test('Elena: "no hice la rutina" la deja como saltada hoy; "repartila" suma recuperación y cierra el pendiente', async ({ abrir }) => {
+  const { page } = await abrir({ ls: conRutinas() });
+  await page.evaluate(() => window.SA.aplicarElena([{ id: 'rut-0000020', tipo: 'rutina', valor: 0, ts: Date.now() }]));
+  let S = await estado(page); assert.strictEqual(S.days['2026-10-19'].omit.s1, true); assert.ok(!S.days['2026-10-19'].ej, 'no marca ejercicios');
+  await page.evaluate(() => window.SA.aplicarElena([{ id: 'rut-0000021', tipo: 'rutina', valor: 2, ts: Date.now() }]));
+  S = await estado(page);
+  assert.deepStrictEqual([S.recup.e1, S.recup.e2], [1, 1]);
+  assert.ok(S.cerrados['2026-10-19|e1'] && S.cerrados['2026-10-19|e2'] && !S.cerrados['2026-10-19|e3'], 'solo los de la rutina diaria');
+});

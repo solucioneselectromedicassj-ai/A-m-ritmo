@@ -1659,23 +1659,30 @@
         n++; vistos.push(a.id);
       } else if (a.tipo === 'actividad' && mod('actividad') && Number.isInteger(v) && v >= 1 && v <= 600) {
         S.aero.push({ fecha: dia, min: v, tipo: limpiar(a.detalle || 'Caminata').slice(0, 40) }); n++; vistos.push(a.id);
-      } else if (a.tipo === 'rutina' && mod('ejercicio') && (v === 0 || v === 1)) {
+      } else if (a.tipo === 'rutina' && mod('ejercicio') && (v === 0 || v === 1 || v === 2)) {
+        // valor 1: la hice · 0: hoy no pude (dejarlo así) · 2: hoy no pude y la reparto en la semana (como los botones de la pantalla Ejercicio)
         // "Ya hice la rutina": sin nombre, la de hoy si hay una sola (o la que se hace todos los días si es la única así); con nombre, esa.
         const sinOmitir = x => !(peekDia(dia).omit || {})[x.id], qn = limpiar(a.detalle || '').toLowerCase(), q = qn.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         const sq = x => String(x.n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         // Sin nombre: la rutina diaria de hoy (las opcionales solo si se nombran: "opcional", "la otra", o su nombre).
         const pideOpc = /^(la )?(opcional|otra|extra)$/.test(q);
-        let cand = pideOpc ? sesionesDelDia(f).filter(x => x.opcional && sinOmitir(x)) : q ? S.sesiones.filter(x => sq(x).includes(q) || q.includes(sq(x))) : sesionesDelDia(f).filter(sinOmitir);
+        let cand = pideOpc ? sesionesDelDia(f).filter(x => x.opcional && sinOmitir(x)) : q ? S.sesiones.filter(x => sq(x).includes(q) || q.includes(sq(x))) : sesionesDelDia(f).filter(x => v !== 1 || sinOmitir(x));
         if (pideOpc && !cand.length) cand = S.sesiones.filter(x => x.opcional);
         if (!q && cand.length > 1) { const dia1 = cand.filter(x => !x.opcional); if (dia1.length === 1) cand = dia1; }
         if (cand.length === 1) {
-          const se = cand[0], d = day(dia); d.ej = d.ej || {}; ejDeSesion(se).forEach(ej => { d.ej[ej.id] = Math.max(d.ej[ej.id] || 0, metaEj(ej)); }); if (d.omit) delete d.omit[se.id];
-          n++; vistos.push(a.id); avisosTxt.push(`rutina "${se.n}"`);
+          const se = cand[0], d = day(dia);
+          if (v === 1) { d.ej = d.ej || {}; ejDeSesion(se).forEach(ej => { d.ej[ej.id] = Math.max(d.ej[ej.id] || 0, metaEj(ej)); }); if (d.omit) delete d.omit[se.id]; avisosTxt.push(`Elena marcó la rutina "${se.n}"`); }
+          else {
+            d.omit = d.omit || {}; d.omit[se.id] = true;
+            if (v === 2) { ejDeSesion(se).filter(ej => progEj(ej, dia) < metaEj(ej)).forEach(ej => { S.recup[ej.id] = Math.min(MAX_RECUP, (S.recup[ej.id] || 0) + 1); S.cerrados[dia + '|' + ej.id] = true; }); avisosTxt.push(`Elena repartió la rutina "${se.n}" en la semana`); }
+            else { if (dia === hoy()) recordarManana(se); avisosTxt.push(`Elena anotó que hoy no hiciste la rutina "${se.n}"`); }
+          }
+          n++; vistos.push(a.id);
         } else { vistos.push(a.id); toast(cand.length ? 'Elena: hay varias rutinas; decile cuál (por ejemplo «la rutina de espalda»)' : 'Elena: no encontré esa rutina para hoy'); }
       } else vistos.push(a.id);
     });
     if (vistos.length > 100) vistos.splice(0, vistos.length - 100);
-    if (n) { changed(); toast(avisosTxt.length === 1 && n === 1 ? `Elena marcó la ${avisosTxt[0]}` : n === 1 ? 'Elena anotó lo que le dijiste' : `Elena anotó ${n} cosas`); } else if (lista.length) save();
+    if (n) { changed(); toast(avisosTxt.length === 1 && n === 1 ? avisosTxt[0] : n === 1 ? 'Elena anotó lo que le dijiste' : `Elena anotó ${n} cosas`); } else if (lista.length) save();
     return n;
   }
   function desdeElena() { try { if (window.AndroidElena) aplicarElena(JSON.parse(window.AndroidElena.tomar() || '[]')); } catch (e) { /* sin datos de Elena */ } }
