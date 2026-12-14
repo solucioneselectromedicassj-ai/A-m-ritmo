@@ -548,7 +548,7 @@
   function viewHoy() {
     const now = new Date(), k = hoy(), d = peek(), s = S.settings, filas = [];
     if (mod('ejercicio')) {
-      const ses = sesionesDelDia(now), ejs = ses.flatMap(ejDeSesion), hechos = ejs.filter(e => progEj(e, k) >= metaEj(e)).length;
+      const ses = sesionesDelDia(now).filter(se => !se.opcional || sesionHecha(se, k)), ejs = ses.flatMap(ejDeSesion), hechos = ejs.filter(e => progEj(e, k) >= metaEj(e)).length;
       filas.push(ejs.length ? meter('Ejercicio de hoy' + (hechos === ejs.length ? ' · ¡completo!' : ''), hechos, ejs.length) : '<small>Ejercicio: hoy no tenés rutina programada.</small>');
     }
     if (mod('pasos')) filas.push(meter('Pasos', d.pasos || 0, s.metaPasos) + estadoPasos());
@@ -576,7 +576,7 @@
     const out = [], hoyD = new Date();
     for (let i = 1; i <= 7; i++) {
       const d = sumarDias(hoyD, -i), k = ymd(d); if (k < (S.settings.creado || '0000-00-00')) continue;
-      sesionesDelDia(d).forEach(se => ejDeSesion(se).forEach(e => { if (progEj(e, k) < metaEj(e) && !(S.cerrados || {})[k + '|' + e.id] && !out.some(x => x.k === k && x.e.id === e.id)) out.push({ k, e }); }));
+      sesionesDelDia(d).filter(se => !se.opcional).forEach(se => ejDeSesion(se).forEach(e => { if (progEj(e, k) < metaEj(e) && !(S.cerrados || {})[k + '|' + e.id] && !out.some(x => x.k === k && x.e.id === e.id)) out.push({ k, e }); }));
     }
     return out.filter(x => progEj(x.e, hoy()) < metaEj(x.e));
   }
@@ -623,7 +623,7 @@
   /* Evolución: % de las rutinas programadas que se completaron, por día (semana), por semana (mes, trimestre) o por mes (año). */
   function evolucion(per) {
     const hoyD = new Date(), desdeApp = S.settings.creado ? fechaLocal(S.settings.creado) : sumarDias(hoyD, -400);
-    const medir = (ini, fin) => { let prog = 0, hechas = 0, dias = 0; for (let d = ini; d <= fin; d = sumarDias(d, 1)) { if (d < sumarDias(desdeApp, 0) && ymd(d) < ymd(desdeApp)) continue; let alguna = false; sesionesDelDia(d).forEach(se => { if (ejDeSesion(se).length) { prog++; if (sesionHecha(se, ymd(d))) { hechas++; alguna = true; } } }); if (alguna) dias++; } return { prog, hechas, dias }; };
+    const medir = (ini, fin) => { let prog = 0, hechas = 0, dias = 0; for (let d = ini; d <= fin; d = sumarDias(d, 1)) { if (d < sumarDias(desdeApp, 0) && ymd(d) < ymd(desdeApp)) continue; let alguna = false; sesionesDelDia(d).forEach(se => { if (ejDeSesion(se).length) { const ok = sesionHecha(se, ymd(d)); if (se.opcional && !ok) return; prog++; if (ok) { hechas++; alguna = true; } } }); if (alguna) dias++; } return { prog, hechas, dias }; };
     const items = []; let tot = { prog: 0, hechas: 0, dias: 0 };
     const sumar = r => { tot.prog += r.prog; tot.hechas += r.hechas; tot.dias += r.dias; };
     const pct = r => (r.prog ? Math.round(r.hechas / r.prog * 100) : 0);
@@ -1186,7 +1186,7 @@
     if (mod('medidas') && S.medidas.some(m => (S.registros[m.id] || []).some(r => r && r.hc))) h += '<p class="peque">Algunas lecturas de saturación o pulso fueron importadas de un reloj o pulsera (Health Connect): son estimaciones y no reemplazan un saturómetro.</p>';
     if (mod('ejercicio') && inc('ejercicio')) {
       let prog = 0, hechas = 0;
-      dias.forEach(k => sesionesDelDia(fechaLocal(k)).forEach(se => { if (ejDeSesion(se).length) { prog++; if (sesionHecha(se, k)) hechas++; } }));
+      dias.forEach(k => sesionesDelDia(fechaLocal(k)).forEach(se => { if (ejDeSesion(se).length) { const ok = sesionHecha(se, k); if (se.opcional && !ok) return; prog++; if (ok) hechas++; } }));
       h += `<h3>Ejercicio</h3><p>Plan: ${S.sesiones.map(se => `${esc(se.n)} (${esc(fmtDiasSes(se.dias || []))}): ${ejDeSesion(se).map(e => esc(e.n) + ' ' + esc(dosisEj(e))).join('; ') || 'sin ejercicios'}`).join(' · ') || 'sin plan'}.</p><p>Rutinas completas: <b>${hechas}</b> de ${prog} programadas en el período${prog ? ' (' + Math.round(hechas / prog * 100) + ' %)' : ''}.</p>`;
     }
     if (mod('pasos') && inc('pasos')) { const v = dias.map(k => peek(k).pasos).filter(x => x > 0); h += `<h3>Pasos</h3><p>${v.length ? `Promedio de ${prom(v)} pasos por día (${v.length} días con registro)${s.metaPasos ? ', meta ' + s.metaPasos : ''}.` : 'Sin registros.'}</p>`; }
@@ -1256,12 +1256,14 @@
     abrirModal(s ? 'Editar rutina' : 'Nueva rutina', [
       { k: 'n', t: 'text', l: 'Nombre de la rutina', v: s ? s.n : '', req: true, ph: 'Ej: Mañana, Espalda, Piernas' },
       { k: 'dias', t: 'dias', l: 'Días', v: s ? s.dias : [1, 3, 5] },
+      { k: 'tipo', t: 'select', l: 'Tipo de rutina', v: s && s.opcional ? 'opcional' : 'diaria', opts: [['diaria', 'Diaria: la hago siempre que toca'], ['opcional', 'Opcional: a veces la hago y a veces no']], ayuda: 'La opcional no figura como pendiente ni cuenta como incumplida si no la hacés.' },
       { k: 'hora', t: 'time', l: 'Hora del recordatorio (opcional)', v: s ? s.hora : '', ayuda: 'Solo avisa si tu modo de uso incluye recordatorios.' }
     ], v => {
       if (!v.n) return 'Poné un nombre.';
       if (!v.dias.length) return 'Elegí al menos un día.';
       if (v.hora && !horaOk(v.hora)) return 'La hora no es válida.';
-      if (s) { s.n = v.n; s.dias = v.dias; s.hora = v.hora; } else S.sesiones.push({ id: uid('s'), n: v.n, dias: v.dias, hora: v.hora, ej: [] });
+      const opc = v.tipo === 'opcional';
+      if (s) { s.n = v.n; s.dias = v.dias; s.hora = v.hora; s.opcional = opc; } else S.sesiones.push({ id: uid('s'), n: v.n, dias: v.dias, hora: v.hora, ej: [], opcional: opc });
       setupReminders(); return undefined;
     });
   }
@@ -1661,8 +1663,11 @@
         // "Ya hice la rutina": sin nombre, la de hoy si hay una sola (o la que se hace todos los días si es la única así); con nombre, esa.
         const sinOmitir = x => !(peekDia(dia).omit || {})[x.id], qn = limpiar(a.detalle || '').toLowerCase(), q = qn.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         const sq = x => String(x.n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        let cand = q ? S.sesiones.filter(x => sq(x).includes(q) || q.includes(sq(x))) : sesionesDelDia(f).filter(sinOmitir);
-        if (!q && cand.length > 1) { const diarias = cand.filter(x => (x.dias || []).length === 7); if (diarias.length === 1) cand = diarias; }
+        // Sin nombre: la rutina diaria de hoy (las opcionales solo si se nombran: "opcional", "la otra", o su nombre).
+        const pideOpc = /^(la )?(opcional|otra|extra)$/.test(q);
+        let cand = pideOpc ? sesionesDelDia(f).filter(x => x.opcional && sinOmitir(x)) : q ? S.sesiones.filter(x => sq(x).includes(q) || q.includes(sq(x))) : sesionesDelDia(f).filter(sinOmitir);
+        if (pideOpc && !cand.length) cand = S.sesiones.filter(x => x.opcional);
+        if (!q && cand.length > 1) { const dia1 = cand.filter(x => !x.opcional); if (dia1.length === 1) cand = dia1; }
         if (cand.length === 1) {
           const se = cand[0], d = day(dia); d.ej = d.ej || {}; ejDeSesion(se).forEach(ej => { d.ej[ej.id] = Math.max(d.ej[ej.id] || 0, metaEj(ej)); }); if (d.omit) delete d.omit[se.id];
           n++; vistos.push(a.id); avisosTxt.push(`rutina "${se.n}"`);

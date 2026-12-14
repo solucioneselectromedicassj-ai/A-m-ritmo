@@ -37,7 +37,7 @@ test('Elena: si el módulo no está activo no se anota nada', async ({ abrir }) 
 
 const EJS = [{ id: 'e1', n: 'Giros', tipo: 'reps', meta: 10 }, { id: 'e2', n: 'Puente', tipo: 'series', series: 3, reps: 8 }, { id: 'e3', n: 'Plancha', tipo: 'reps', meta: 5 }];
 const conRutinas = () => base({ modo: 'registro', modulos: { ejercicio: true }, settings: { creado: '2026-10-01' }, ejercicios: EJS,
-  sesiones: [{ id: 's1', n: 'General', dias: [0, 1, 2, 3, 4, 5, 6], hora: '08:00', ej: ['e1', 'e2'] }, { id: 's2', n: 'Espalda y core', dias: [1, 3, 5], hora: '19:00', ej: ['e3'] }] });
+  sesiones: [{ id: 's1', n: 'General', dias: [0, 1, 2, 3, 4, 5, 6], hora: '08:00', ej: ['e1', 'e2'] }, { id: 's2', n: 'Espalda y core', dias: [1, 3, 5], hora: '19:00', ej: ['e3'], opcional: true }] });
 
 test('Elena: "ya hice la rutina de hoy" marca la que se hace todos los días cuando hay otra opcional', async ({ abrir }) => {
   const { page } = await abrir({ ls: conRutinas() });
@@ -53,4 +53,19 @@ test('Elena: con nombre marca esa rutina; sin rutina ese día no inventa nada', 
   const o = await abrir({ ls: base({ modo: 'registro', modulos: { ejercicio: true }, ejercicios: EJS, sesiones: [] }) });
   await o.page.evaluate(() => window.SA.aplicarElena([{ id: 'rut-0000003', tipo: 'rutina', valor: 1, ts: Date.now() }]));
   assert.ok(!((await estado(o.page)).days['2026-10-19'] || {}).ej);
+});
+
+test('Elena: la rutina diaria se decide por el tipo (no por los días); "la opcional" marca la otra', async ({ abrir }) => {
+  const ls = conRutinas(), o = JSON.parse(ls.miplanV1); o.sesiones[0].dias = [1, 2, 3, 4, 5, 6]; ls.miplanV1 = JSON.stringify(o); // diaria aunque no sea los 7 días
+  const { page } = await abrir({ ls });
+  await page.evaluate(() => window.SA.aplicarElena([{ id: 'rut-0000010', tipo: 'rutina', valor: 1, ts: Date.now() }]));
+  let d = (await estado(page)).days['2026-10-19']; assert.deepStrictEqual([d.ej.e1, d.ej.e2, d.ej.e3], [10, 3, undefined]);
+  await page.evaluate(() => window.SA.aplicarElena([{ id: 'rut-0000011', tipo: 'rutina', valor: 1, ts: Date.now(), detalle: 'opcional' }]));
+  d = (await estado(page)).days['2026-10-19']; assert.strictEqual(d.ej.e3, 5);
+});
+
+test('Rutina opcional: el tipo queda guardado en la rutina', async ({ abrir }) => {
+  const { page } = await abrir({ ls: conRutinas() });
+  const r = await page.evaluate(() => { const S = window.SA.state(); return { opc: S.sesiones[1].opcional, ses: S.sesiones.length }; });
+  assert.deepStrictEqual(r, { opc: true, ses: 2 });
 });
